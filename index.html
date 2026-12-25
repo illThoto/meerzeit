@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12384c">
+<title>Meerzeit</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#082839;color:#fff8df;font:16px system-ui;text-align:center}
+canvas,main{position:fixed;inset:0;width:100%;height:100%}
+header,section{position:absolute;width:100%;left:0;transform:translateY(-50%)}
+header{top:21%}
+h1{font:italic 400 min(19vw,14vh,144px)/1 Georgia,serif;letter-spacing:-.06em;margin:.07em .06em .15em 0;text-shadow:0 3px 24px #16344838}
+small{font-size:clamp(10px,1.45vh,14px);letter-spacing:.4em;padding-left:.4em;text-transform:uppercase;font-weight:600}
+section{top:77%}
+button{color:#092e3d;background:#fff6dd;border:0;border-radius:60px;font:600 19px system-ui;padding:0 34px;height:clamp(48px,8vh,72px);display:inline-flex;align-items:center;gap:14px;cursor:pointer;box-shadow:0 6px 40px #01283866;transition:transform .25s}
+button:hover{transform:scale(1.05)}
+button:active{transform:scale(.97)}
+i{border:10px solid transparent;border-left:16px solid;border-right:0}
+.playing i{border:solid;border-width:0 5px;width:16px;height:18px}
+label{display:flex;align-items:center;gap:14px;margin:clamp(12px,4vh,40px) auto 0;width:min(80%,410px);font-size:14px;font-variant-numeric:tabular-nums}
+input{cursor:pointer;appearance:none;min-width:0;flex:1;height:32px;background:linear-gradient(to right,#fff6dd var(--p,0%),#fff6dd55 0) center/100% 3px no-repeat}
+input::-webkit-slider-thumb{appearance:none;background:#fff6dd;border-radius:50%;width:13px;height:13px}
+input::-moz-range-thumb{background:#fff6dd;border:none;border-radius:50%;width:13px;height:13px}
+output{position:absolute;top:100%;left:0;width:100%}
+</style>
+<canvas aria-hidden="true"></canvas>
+<main>
+<header><h1>Meerzeit</h1><small>Ein Moment am Meer</small></header>
+<section>
+<audio src="meer.m4a" preload="metadata"></audio>
+<button><i></i><span>Start</span></button>
+<label><time>0:00</time><input type="range" min="0" max="30.48" value="0" step=".01" aria-label="Wiedergabeposition"><time id="end">0:30</time></label>
+<output></output>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s), a=$('audio'),btn=$('button'),seek=$('input')
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
+function sync(){
+ const playing=!a.paused&&!a.ended
+ btn.classList.toggle('playing',playing)
+ $('span').textContent=playing?'Pause':a.ended?'Nochmal':'Start'
+ if(Number.isFinite(a.duration)){
+  seek.max=a.duration
+  $('#end').textContent=clock(a.duration)
+ }
+ seek.value=a.currentTime
+ seek.style.setProperty('--p',100*a.currentTime/seek.max+'%')
+ $('time').textContent=clock(a.currentTime)
+}
+for(const ev of ['loadedmetadata','play','pause','timeupdate','ended'])a.addEventListener(ev,sync)
+btn.onclick=async()=>{
+ $('output').textContent=''
+ try{if(a.paused)await a.play();else a.pause()}
+ catch{$('output').textContent='Audio konnte nicht geladen werden.'}
+}
+seek.oninput=()=>{a.currentTime=+seek.value;sync()}
+sync()
+const canvas=$('canvas'),c=canvas.getContext('2d'),{sin,cos,PI}=Math
+let w,h,y,r,t=0,last=0
+function gradient(start,end,colors){
+ const g=c.createLinearGradient(0,start,0,end)
+ colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
+ return g
+}
+function draw(){
+ c.fillStyle=gradient(0,y,['#092b43','#24576a','#768b91','#e39a83','#ffcd8b'])
+ c.fillRect(0,0,w,h)
+ const glow=c.createRadialGradient(w/2,y,0,w/2,y,4*r)
+ glow.addColorStop(0,'#ffec93');glow.addColorStop(.38,'#ffb36970');glow.addColorStop(1,'#ff996600')
+ c.fillStyle=glow;c.fillRect(0,0,w,y)
+ c.fillStyle='#fff5bf';c.beginPath();c.arc(w/2,y-r*.28,r,0,2*PI);c.fill()
+ for(let j=0;j<90;j++){
+  c.fillStyle='rgba(255,244,208,'+(.35+.3*sin(j*87+t))+')'
+  c.fillRect((j*.618%1)*w,(sin(j*41)+1)*y*.29,1.6,1.6)
+ }
+ for(let j=0;j<3;j++){
+  c.save();c.translate(w*.76+j*r*.46+sin(t*.2)*r*.35,y*.72-r*sin(j*2)*.3)
+  c.scale(r/85,r/85);c.rotate(-.16+j*.16);c.fillStyle='#273e48'
+  c.beginPath();c.moveTo(-15,-5);c.quadraticCurveTo(-4,-6,0,0);c.quadraticCurveTo(5,-6,15,-5);c.quadraticCurveTo(6,-4,0,4);c.fill();c.restore()
+ }
+ c.fillStyle=gradient(y,h,['#639496','#256579','#0a354d','#041b30'])
+ c.fillRect(0,y,w,h-y)
+ for(let j=0;j<460;j++){
+  const d=(j/460)**2,xx=w/2+sin(j*193)*(.6+d)*r*(.7+.3*cos(j*71+t))
+  c.fillStyle='rgba(255,229,157,'+((1-d)*(.55+.4*sin(j*19+t*2)))+')'
+  c.fillRect(xx,y+d*h*.23,(.04+d*.24)*r,1+2*d)
+ }
+ for(let j=0;j<22;j++){
+  const d=(j/21)**2,base=y+h*(.013+.56*d),amp=h*(.002+.046*d)
+  c.beginPath()
+  for(let x=0;x<=w+3;x+=3){
+   const u=x/(r*(.32+d*2)),v=t*(.44+j%4*.12)+j*12
+   c.lineTo(x,base+amp*(sin(u+v)+.55*cos(1.7*u-v)+.23*sin(3*u+v)))
+  }
+  c.strokeStyle='rgba(155,244,226,'+(.3-d*.18)+')';c.lineWidth=1+d;c.stroke()
+  c.lineTo(w,h);c.lineTo(0,h);c.closePath()
+  c.fillStyle=gradient(base-amp,base+amp*4,['rgba(40,159,166,'+(.16+d*.33)+')','#03233e85','#041c3300'])
+  c.fill()
+ }
+}
+function resize(){
+ const k=Math.min(devicePixelRatio,2)
+ w=innerWidth;h=innerHeight;y=h*.49;r=Math.min(w*.15,h*.108)
+ canvas.width=w*k;canvas.height=h*k;c.scale(k,k);draw()
+}
+resize();addEventListener('resize',resize)
+function frame(now){
+ if(now-last>=32){
+  t+=Math.min(now-last,80)*(a.paused?.00042:.001)
+  last=now;draw()
+ }
+ requestAnimationFrame(frame)
+}
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(frame)
+</script>
+</html>
